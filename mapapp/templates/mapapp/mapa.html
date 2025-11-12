@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Mi Mapa en Django</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet-control-geocoder/dist/Control.Geocoder.css" />
+    <script src="https://unpkg.com/leaflet-control-geocoder/dist/Control.Geocoder.js"></script>
+
+    <style>
+        #mapa { 
+            height: 500px; 
+            width: 100%;
+        }
+    </style>
+</head>
+<body>
+
+    <h1>Haz clic en el mapa para seleccionar una ubicación</h1>
+
+    <div id="mapa"></div>
+
+    <hr>
+
+    <form action="{% url 'mostrar_mapa' %}" method="post">
+        {% csrf_token %} <h3>Guardar Ubicación</h3>
+        
+        <label for="id_nombre">Nombre:</label>
+        <input type="text" name="nombre" id="id_nombre" required>
+        
+        <input type="hidden" name="latitud" id="id_latitud" required>
+        <input type="hidden" name="longitud" id="id_longitud" required>
+        
+        <button type="submit">Guardar Ubicación</button>
+    </form>
+
+
+    <script>
+    document.addEventListener('DOMContentLoaded', function() {
+        
+        // --- Configuración Inicial ---
+        const lat_inicial = -33.4489;
+        const lon_inicial = -70.6693;
+        const zoom_inicial = 10;
+
+        const map = L.map('mapa').setView([lat_inicial, lon_inicial], zoom_inicial);
+
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+        }).addTo(map);
+
+        // Variable para nuestro marcador
+        let marker;
+
+        // --- 1. FUNCIÓN CENTRALIZADA (NUEVA LÓGICA) ---
+        // Esta función actualiza el marcador y el formulario
+        function actualizarMarcadorYFormulario(latlng, nombreLugar = "") {
+            
+            // Mover o crear el marcador
+            if (marker) {
+                marker.setLatLng(latlng);
+            } else {
+                marker = L.marker(latlng).addTo(map);
+            }
+
+            // Centrar el mapa en el marcador (opcional, pero útil)
+            map.setView(latlng, 16); // Un zoom más cercano
+
+            // Actualizar el formulario
+            document.getElementById('id_latitud').value = latlng.lat.toFixed(7);
+            document.getElementById('id_longitud').value = latlng.lng.toFixed(7);
+            
+            // Si la búsqueda nos dio un nombre, lo usamos
+            if (nombreLugar) {
+                document.getElementById('id_nombre').value = nombreLugar;
+                marker.bindPopup(nombreLugar).openPopup();
+            } else {
+                // Si fue un clic, limpiamos el nombre (o dejamos que el usuario escriba)
+                // y mostramos coordenadas
+                marker.bindPopup("Ubicación seleccionada:<br>" + latlng.toString()).openPopup();
+            }
+        }
+
+        // --- 2. INICIALIZAR LA LUPA (NUEVO) ---
+        const geocoder = L.Control.geocoder({
+            defaultMarkGeocode: false // Le decimos que NO ponga su propio marcador
+        }).addTo(map);
+
+        // --- 3. CONECTAR EVENTOS ---
+
+        // Evento A: El usuario selecciona un resultado de la búsqueda
+        geocoder.on('markgeocode', function(e) {
+            const latlng = e.geocode.center;
+            const nombre = e.geocode.name; // El nombre del lugar encontrado
+            actualizarMarcadorYFormulario(latlng, nombre);
+        });
+
+        // Evento B: El usuario hace clic en el mapa (como antes)
+        map.on('click', function(e) {
+            // Limpiamos el nombre si viene de un clic, 
+            // para que el usuario ponga el suyo.
+            document.getElementById('id_nombre').value = ''; 
+            actualizarMarcadorYFormulario(e.latlng);
+        });
+
+    });
+    </script>
+</body>
+</html>
